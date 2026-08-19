@@ -1686,17 +1686,6 @@ func (m *mockServerInterface) GetHealthcheckLiveness(ctx context.Context,
 	panic("unimplemented")
 }
 
-// DeleteCodeSubscription implements backend.StrictServerInterface.
-//
-//nolint:ireturn // WONTFIX - generated method signature
-func (m *mockServerInterface) DeleteCodeSubscription(ctx context.Context,
-	_ backend.DeleteCodeSubscriptionRequestObject) (
-	backend.DeleteCodeSubscriptionResponseObject, error) {
-	assertUserInCtx(ctx, m.t, m.expectedUserInCtx)
-	m.callCount++
-	panic("unimplemented")
-}
-
 // HandleVCSWebhook implements backend.StrictServerInterface.
 //
 //nolint:ireturn // WONTFIX - generated method signature
