@@ -237,6 +237,19 @@ type mockGetReferencingSavedSearchIDsConfig struct {
 	errs    map[string]error
 }
 
+type mockListCodeSubscriptionsByRepositoryConfig struct {
+	expectedVCSProvider gcpspanner.VCSProvider
+	expectedRepoID      string
+	result              []gcpspanner.CodeSubscription
+	returnedError       error
+}
+
+type mockRecordVCSWebhookDeliveryConfig struct {
+	expectedDelivery gcpspanner.VCSWebhookDelivery
+	result           bool
+	returnedError    error
+}
+
 type mockBackendSpannerClient struct {
 	t                                        *testing.T
 	aggregationData                          []gcpspanner.WPTRunAggregationMetricWithTime
@@ -271,6 +284,8 @@ type mockBackendSpannerClient struct {
 	mockGetSystemGlobalSavedSearchCfg        *mockGetSystemGlobalSavedSearchConfig
 	mockGetSavedSearchCfg                    *mockGetSavedSearchConfig
 	mockGetReferencingSavedSearchIDsCfg      *mockGetReferencingSavedSearchIDsConfig
+	mockListCodeSubscriptionsCfg             *mockListCodeSubscriptionsByRepositoryConfig
+	mockRecordVCSWebhookDeliveryCfg          *mockRecordVCSWebhookDeliveryConfig
 	pageToken                                *string
 	err                                      error
 
@@ -780,6 +795,41 @@ func (c mockBackendSpannerClient) UpdateSavedSearchSubscription(
 	}
 
 	return c.mockUpdateSavedSearchSubscriptionCfg.returnedError
+}
+
+func (c mockBackendSpannerClient) ListCodeSubscriptionsByRepository(
+	_ context.Context,
+	provider gcpspanner.VCSProvider,
+	repoID string,
+) ([]gcpspanner.CodeSubscription, error) {
+	if c.mockListCodeSubscriptionsCfg != nil {
+		if provider != c.mockListCodeSubscriptionsCfg.expectedVCSProvider {
+			c.t.Errorf("provider mismatch: got %s, want %s", provider, c.mockListCodeSubscriptionsCfg.expectedVCSProvider)
+		}
+		if repoID != c.mockListCodeSubscriptionsCfg.expectedRepoID {
+			c.t.Errorf("repoID mismatch: got %s, want %s", repoID, c.mockListCodeSubscriptionsCfg.expectedRepoID)
+		}
+
+		return c.mockListCodeSubscriptionsCfg.result, c.mockListCodeSubscriptionsCfg.returnedError
+	}
+
+	return nil, nil
+}
+
+func (c mockBackendSpannerClient) RecordVCSWebhookDelivery(
+	_ context.Context,
+	delivery gcpspanner.VCSWebhookDelivery,
+) (bool, error) {
+	if c.mockRecordVCSWebhookDeliveryCfg != nil {
+		if delivery.DeliveryGUID != c.mockRecordVCSWebhookDeliveryCfg.expectedDelivery.DeliveryGUID {
+			c.t.Errorf("delivery GUID mismatch: got %s, want %s",
+				delivery.DeliveryGUID, c.mockRecordVCSWebhookDeliveryCfg.expectedDelivery.DeliveryGUID)
+		}
+
+		return c.mockRecordVCSWebhookDeliveryCfg.result, c.mockRecordVCSWebhookDeliveryCfg.returnedError
+	}
+
+	return true, nil
 }
 
 func TestCreateSavedSearchSubscriptionMapsLimitError(t *testing.T) {
@@ -5337,5 +5387,94 @@ func TestListSavedSearchNotificationEvents(t *testing.T) {
 	)
 	if err != nil {
 		t.Errorf("expected no error, got %v", err)
+	}
+}
+
+func TestBackend_ListCodeSubscriptions(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	subID := "sub-123"
+
+	mockSubs := []gcpspanner.CodeSubscription{
+		{
+			ID:                 subID,
+			VCSProvider:        gcpspanner.VCSProviderGitHub,
+			VCSInstallationID:  "inst-456",
+			VCSRepositoryID:    "repo-789",
+			RepositoryFullName: "GoogleChrome/webstatus.dev",
+			TargetQuery:        "id:subgrid",
+			Triggers:           []string{"feature_baseline_to_widely"},
+			Status:             gcpspanner.SubscriptionActive,
+			Occurrences: []gcpspanner.SubscriptionOccurrence{
+				{
+					FilePath:       "src/app.ts",
+					LineNumber:     10,
+					CommentSnippet: "// TODO(baseline/subgrid)",
+				},
+			},
+			CreatedAt: now,
+			UpdatedAt: now,
+		},
+	}
+
+	//nolint:exhaustruct
+	mockClient := &mockBackendSpannerClient{
+		t: t,
+		mockListCodeSubscriptionsCfg: &mockListCodeSubscriptionsByRepositoryConfig{
+			expectedVCSProvider: gcpspanner.VCSProviderGitHub,
+			expectedRepoID:      "repo-789",
+			result:              mockSubs,
+			returnedError:       nil,
+		},
+	}
+	backendObj := &Backend{client: mockClient}
+
+	resp, err := backendObj.ListCodeSubscriptions(ctx, "github", "repo-789")
+	if err != nil {
+		t.Fatalf("ListCodeSubscriptions failed: %v", err)
+	}
+
+	if len(resp) != 1 {
+		t.Fatalf("expected 1 subscription response, got %d", len(resp))
+	}
+	if resp[0].Id != subID {
+		t.Errorf("expected ID %s, got %s", subID, resp[0].Id)
+	}
+	if resp[0].TargetQuery != "id:subgrid" {
+		t.Errorf("expected TargetQuery id:subgrid, got %s", resp[0].TargetQuery)
+	}
+}
+
+func TestBackend_RecordVCSWebhookDelivery(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	delivery := gcpspanner.VCSWebhookDelivery{
+		VCSProvider:     gcpspanner.VCSProviderGitHub,
+		DeliveryGUID:    "guid-xyz-999",
+		EventType:       "push",
+		VCSRepositoryID: "repo-789",
+		ReceivedAt:      time.Now().UTC(),
+	}
+
+	//nolint:exhaustruct
+	mockClient := &mockBackendSpannerClient{
+		t: t,
+		mockRecordVCSWebhookDeliveryCfg: &mockRecordVCSWebhookDeliveryConfig{
+			expectedDelivery: delivery,
+			result:           true,
+			returnedError:    nil,
+		},
+	}
+	backendObj := &Backend{client: mockClient}
+
+	isNew, err := backendObj.RecordVCSWebhookDelivery(ctx, delivery)
+	if err != nil {
+		t.Fatalf("RecordVCSWebhookDelivery failed: %v", err)
+	}
+	if !isNew {
+		t.Errorf("expected isNew=true, got false")
 	}
 }

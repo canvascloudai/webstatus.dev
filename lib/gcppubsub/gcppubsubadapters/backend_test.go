@@ -21,6 +21,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/GoogleChrome/webstatus.dev/lib/backendtypes"
 	"github.com/GoogleChrome/webstatus.dev/lib/gen/openapi/backend"
 	"github.com/google/go-cmp/cmp"
 )
@@ -132,6 +133,68 @@ func TestSearchConfigurationPublisherAdapter_Publish(t *testing.T) {
 
 			if diff := cmp.Diff(expected, actual); diff != "" {
 				t.Errorf("Payload mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+func TestBackendAdapter_PublishCodeScanTask(t *testing.T) {
+	t.Parallel()
+
+	task := backendtypes.CodeScanTaskMessage{
+		VCSProvider:        "github",
+		VCSInstallationID:  "inst-123",
+		VCSRepositoryID:    "repo-456",
+		RepositoryFullName: "GoogleChrome/webstatus.dev",
+		CommitSHA:          "abcdef123456",
+		Branch:             "main",
+		IsDefaultBranch:    true,
+		ModifiedFiles:      []string{"src/app.ts"},
+	}
+
+	tests := []struct {
+		name       string
+		publishErr error
+		wantErr    bool
+	}{
+		{
+			name:       "success",
+			publishErr: nil,
+			wantErr:    false,
+		},
+		{
+			name:       "publisher error",
+			publishErr: errors.New("pubsub connection failure"),
+			wantErr:    true,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			publisher := new(mockPublisher)
+			publisher.err = tc.publishErr
+			adapter := NewBackendAdapter(publisher, "code-scan-topic")
+
+			err := adapter.PublishCodeScanTask(context.Background(), task)
+			if (err != nil) != tc.wantErr {
+				t.Errorf("PublishCodeScanTask() error = %v, wantErr %v", err, tc.wantErr)
+			}
+
+			if tc.wantErr {
+				return
+			}
+
+			if publisher.publishedTopic != "code-scan-topic" {
+				t.Errorf("Topic mismatch: got %s, want code-scan-topic", publisher.publishedTopic)
+			}
+
+			var decoded backendtypes.CodeScanTaskMessage
+			if err := json.Unmarshal(publisher.publishedData, &decoded); err != nil {
+				t.Fatalf("failed to unmarshal published task: %v", err)
+			}
+
+			if diff := cmp.Diff(task, decoded); diff != "" {
+				t.Errorf("Task mismatch (-want +got):\n%s", diff)
 			}
 		})
 	}
