@@ -94,6 +94,8 @@ func newDefaultMockWPTMetricsStorer(t *testing.T) *MockWPTMetricsStorer {
 		callCountGetGlobalSavedSearch:                     0,
 		callCountGetSavedSearchSubscriptionPublic:         0,
 		callCountListCodeSubscriptions:                    0,
+		recordVCSWebhookDeliveryCfg:                       nil,
+		callCountRecordVCSWebhookDelivery:                 0,
 	}
 }
 
@@ -111,6 +113,7 @@ func setupTestServer(t *testing.T, options ...TestServerOption) *Server {
 		userGitHubClientFactory: nil,
 		eventPublisher:          nil,
 		rssRenderer:             NewRSSRenderer(),
+		webhookVerifier:         nil,
 	}
 
 	// Apply Functional Options to override defaults
@@ -119,6 +122,12 @@ func setupTestServer(t *testing.T, options ...TestServerOption) *Server {
 	}
 
 	return srv
+}
+
+func withWebhookVerifier(v WebhookVerifier) TestServerOption {
+	return func(srv *Server) {
+		srv.webhookVerifier = v
+	}
 }
 
 // Helper options to set specialized mocks if needed in tests

@@ -30,6 +30,7 @@ import (
 
 	"github.com/GoogleChrome/webstatus.dev/lib/auth"
 	"github.com/GoogleChrome/webstatus.dev/lib/backendtypes"
+	"github.com/GoogleChrome/webstatus.dev/lib/gcpspanner"
 	"github.com/GoogleChrome/webstatus.dev/lib/gcpspanner/searchtypes"
 	"github.com/GoogleChrome/webstatus.dev/lib/gen/openapi/backend"
 	"github.com/GoogleChrome/webstatus.dev/lib/gh"
@@ -371,6 +372,7 @@ type MockWPTMetricsStorer struct {
 	validateQueryReferencesCfg                        *MockValidateQueryReferencesConfig
 	listGlobalSavedSearchesCfg                        *MockListGlobalSavedSearchesConfig
 	listCodeSubscriptionsCfg                          *MockListCodeSubscriptionsConfig
+	recordVCSWebhookDeliveryCfg                       *MockRecordVCSWebhookDeliveryConfig
 	t                                                 *testing.T
 	callCountListMissingOneImplCounts                 int
 	callCountListMissingOneImplFeatures               int
@@ -406,6 +408,7 @@ type MockWPTMetricsStorer struct {
 	callCountListGlobalSavedSearches                  int
 	callCountGetGlobalSavedSearch                     int
 	callCountListCodeSubscriptions                    int
+	callCountRecordVCSWebhookDelivery                 int
 }
 
 func (m *MockWPTMetricsStorer) GetIDFromFeatureKey(
@@ -1140,6 +1143,30 @@ func (m *MockWPTMetricsStorer) ListCodeSubscriptions(
 	return []backend.CodeSubscriptionResponse{}, nil
 }
 
+type MockRecordVCSWebhookDeliveryConfig struct {
+	expectedDelivery gcpspanner.VCSWebhookDelivery
+	output           bool
+	err              error
+}
+
+func (m *MockWPTMetricsStorer) RecordVCSWebhookDelivery(
+	_ context.Context,
+	delivery gcpspanner.VCSWebhookDelivery,
+) (bool, error) {
+	m.callCountRecordVCSWebhookDelivery++
+
+	if m.recordVCSWebhookDeliveryCfg != nil {
+		if delivery != m.recordVCSWebhookDeliveryCfg.expectedDelivery {
+			m.t.Errorf("Incorrect arguments. Expected: %+v, Got: %+v",
+				m.recordVCSWebhookDeliveryCfg.expectedDelivery, delivery)
+		}
+
+		return m.recordVCSWebhookDeliveryCfg.output, m.recordVCSWebhookDeliveryCfg.err
+	}
+
+	return true, nil
+}
+
 type MockPublishSearchConfigurationChangedConfig struct {
 	expectedResp       *backend.SavedSearchResponse
 	expectedUserID     string
@@ -1170,6 +1197,13 @@ func (m *MockEventPublisher) PublishSearchConfigurationChanged(
 	}
 
 	return m.publishSearchConfigurationChangedCfg.err
+}
+
+func (m *MockEventPublisher) PublishCodeScanTask(
+	_ context.Context,
+	_ backendtypes.CodeScanTaskMessage,
+) error {
+	return nil
 }
 
 func TestGetPageSizeOrDefault(t *testing.T) {

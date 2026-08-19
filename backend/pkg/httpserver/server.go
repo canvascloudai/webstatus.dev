@@ -18,7 +18,6 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
-	"errors"
 	"log/slog"
 	"net"
 	"net/http"
@@ -27,6 +26,7 @@ import (
 
 	"github.com/GoogleChrome/webstatus.dev/lib/backendtypes"
 	"github.com/GoogleChrome/webstatus.dev/lib/cachetypes"
+	"github.com/GoogleChrome/webstatus.dev/lib/gcpspanner"
 	"github.com/GoogleChrome/webstatus.dev/lib/gcpspanner/searchtypes"
 	"github.com/GoogleChrome/webstatus.dev/lib/gen/openapi/backend"
 	"github.com/GoogleChrome/webstatus.dev/lib/gh"
@@ -197,6 +197,10 @@ type WPTMetricsStorer interface {
 		ctx context.Context,
 		vcsProvider, repoID string,
 	) ([]backend.CodeSubscriptionResponse, error)
+	RecordVCSWebhookDelivery(
+		ctx context.Context,
+		delivery gcpspanner.VCSWebhookDelivery,
+	) (bool, error)
 }
 
 type Server struct {
@@ -207,6 +211,7 @@ type Server struct {
 	userGitHubClientFactory UserGitHubClientFactory
 	eventPublisher          EventPublisher
 	rssRenderer             *RSSRenderer
+	webhookVerifier         WebhookVerifier
 }
 
 type GitHubUserClient interface {
@@ -261,6 +266,21 @@ type RouteCacheOptions struct {
 type EventPublisher interface {
 	PublishSearchConfigurationChanged(ctx context.Context, resp *backend.SavedSearchResponse,
 		userID string, isCreation bool) error
+	PublishCodeScanTask(ctx context.Context, task backendtypes.CodeScanTaskMessage) error
+}
+
+type WebhookVerifier interface {
+	VerifySignature(payload []byte, signature string) bool
+}
+
+// ServerOption configures options for the HTTP server.
+type ServerOption func(*Server)
+
+// WithWebhookVerifier configures the webhook signature verifier for verifying incoming webhooks.
+func WithWebhookVerifier(v WebhookVerifier) ServerOption {
+	return func(s *Server) {
+		s.webhookVerifier = v
+	}
 }
 
 func NewHTTPServer(
@@ -273,7 +293,8 @@ func NewHTTPServer(
 	routeCacheOptions RouteCacheOptions,
 	userGitHubClientFactory UserGitHubClientFactory,
 	preRequestValidationMiddlewares []func(http.Handler) http.Handler,
-	authMiddleware func(http.Handler) http.Handler) *http.Server {
+	authMiddleware func(http.Handler) http.Handler,
+	opts ...ServerOption) *http.Server {
 	// Create an instance of our handler which satisfies the generated interface
 	srv := &Server{
 		metadataStorer:          metadataStorer,
@@ -283,6 +304,11 @@ func NewHTTPServer(
 		baseURL:                 baseURL,
 		userGitHubClientFactory: userGitHubClientFactory,
 		rssRenderer:             NewRSSRenderer(),
+		webhookVerifier:         nil,
+	}
+
+	for _, opt := range opts {
+		opt(srv)
 	}
 
 	return createOpenAPIServerServer(port, srv, preRequestValidationMiddlewares, authMiddleware)
@@ -333,5 +359,3 @@ func GenericErrorFn(ctx context.Context, statusCode int, w http.ResponseWriter, 
 		slog.WarnContext(ctx, "unable to write generic error", "error", encoderErr)
 	}
 }
-
-var errNotImplemented = errors.New("not implemented")

@@ -217,6 +217,15 @@ func main() {
 		os.Exit(1)
 	}
 
+	var serverOpts []httpserver.ServerOption
+	if secretStr := os.Getenv("GITHUB_WEBHOOK_SECRET"); secretStr != "" {
+		verifier := gh.NewWebhookVerifier([]byte(secretStr))
+		serverOpts = append(serverOpts, httpserver.WithWebhookVerifier(verifier))
+	} else if os.Getenv("SPANNER_EMULATOR_HOST") != "" {
+		verifier := gh.NewWebhookVerifier([]byte("dev-webhook-secret-for-testing-only-12345"))
+		serverOpts = append(serverOpts, httpserver.WithWebhookVerifier(verifier))
+	}
+
 	srv := httpserver.NewHTTPServer(
 		"8080",
 		baseURL,
@@ -232,6 +241,7 @@ func main() {
 		},
 		preRequestMiddlewares,
 		authMiddleware,
+		serverOpts...,
 	)
 
 	err = srv.ListenAndServe()
