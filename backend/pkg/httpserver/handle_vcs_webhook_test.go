@@ -24,14 +24,19 @@ import (
 	"github.com/GoogleChrome/webstatus.dev/lib/backendtypes"
 	"github.com/GoogleChrome/webstatus.dev/lib/gcpspanner"
 	"github.com/GoogleChrome/webstatus.dev/lib/gen/openapi/backend"
+	"github.com/GoogleChrome/webstatus.dev/lib/webhookverifiertypes"
 )
 
 type mockWebhookVerifier struct {
 	validSignature string
 }
 
-func (m *mockWebhookVerifier) VerifySignature(_ []byte, signature string) bool {
-	return signature == m.validSignature
+func (m *mockWebhookVerifier) VerifySignature(_ []byte, signature string) error {
+	if signature == m.validSignature {
+		return nil
+	}
+
+	return webhookverifiertypes.ErrInvalidSignature
 }
 
 type mockWebhookStorer struct {

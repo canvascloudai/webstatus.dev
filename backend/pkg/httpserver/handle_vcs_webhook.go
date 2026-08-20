@@ -62,8 +62,8 @@ func (s *Server) isInvalidSignature(ctx context.Context, rawBody []byte, sigHead
 
 		return true
 	}
-	if !s.webhookVerifier.VerifySignature(rawBody, *sigHeader) {
-		slog.WarnContext(ctx, "invalid webhook signature", "header", *sigHeader)
+	if err := s.webhookVerifier.VerifySignature(rawBody, *sigHeader); err != nil {
+		slog.WarnContext(ctx, "invalid webhook signature", "error", err, "header", *sigHeader)
 
 		return true
 	}

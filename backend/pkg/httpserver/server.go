@@ -30,6 +30,7 @@ import (
 	"github.com/GoogleChrome/webstatus.dev/lib/gcpspanner/searchtypes"
 	"github.com/GoogleChrome/webstatus.dev/lib/gen/openapi/backend"
 	"github.com/GoogleChrome/webstatus.dev/lib/gh"
+	"github.com/GoogleChrome/webstatus.dev/lib/webhookverifiertypes"
 )
 
 type WebFeatureMetadataStorer interface {
@@ -269,9 +270,7 @@ type EventPublisher interface {
 	PublishCodeScanTask(ctx context.Context, task backendtypes.CodeScanTaskMessage) error
 }
 
-type WebhookVerifier interface {
-	VerifySignature(payload []byte, signature string) bool
-}
+type WebhookVerifier = webhookverifiertypes.WebhookVerifier
 
 // ServerOption configures options for the HTTP server.
 type ServerOption func(*Server)
