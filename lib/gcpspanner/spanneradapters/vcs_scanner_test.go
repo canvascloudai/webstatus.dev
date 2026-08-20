@@ -76,6 +76,7 @@ func TestVCSScannerAdapter_SynchronizeScanResult(t *testing.T) {
 	adapter := NewVCSScannerAdapter(mockClient)
 
 	scanResult := &codescan.ScanResult{
+		Warnings: nil,
 		Subscriptions: []codescan.ScannedSubscription{
 			{
 				ID:                 "sub-1",
