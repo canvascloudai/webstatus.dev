@@ -18,8 +18,11 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"testing"
+
+	"github.com/GoogleChrome/webstatus.dev/lib/webhookverifiertypes"
 )
 
 func TestWebhookVerifier_VerifySignature(t *testing.T) {
@@ -37,70 +40,77 @@ func TestWebhookVerifier_VerifySignature(t *testing.T) {
 		payload   []byte
 		headerSig string
 		secret    []byte
-		wantValid bool
+		wantErr   error
 	}{
 		{
 			name:      "valid signature",
 			payload:   payload,
 			headerSig: validSig,
 			secret:    validSecret,
-			wantValid: true,
+			wantErr:   nil,
 		},
 		{
 			name:      "tampered payload",
 			payload:   []byte(`{"action":"tampered"}`),
 			headerSig: validSig,
 			secret:    validSecret,
-			wantValid: false,
+			wantErr:   webhookverifiertypes.ErrInvalidSignature,
 		},
 		{
 			name:      "wrong secret",
 			payload:   payload,
 			headerSig: validSig,
 			secret:    []byte("different-secret-key-1234567890"),
-			wantValid: false,
+			wantErr:   webhookverifiertypes.ErrInvalidSignature,
 		},
 		{
 			name:      "empty secret",
 			payload:   payload,
 			headerSig: validSig,
 			secret:    []byte(""),
-			wantValid: false,
+			wantErr:   webhookverifiertypes.ErrSecretNotConfigured,
 		},
 		{
 			name:      "nil secret",
 			payload:   payload,
 			headerSig: validSig,
 			secret:    nil,
-			wantValid: false,
+			wantErr:   webhookverifiertypes.ErrSecretNotConfigured,
+		},
+		{
+			name:      "empty signature header",
+			payload:   payload,
+			headerSig: "",
+			secret:    validSecret,
+			wantErr:   webhookverifiertypes.ErrMissingSignature,
 		},
 		{
 			name:      "missing sha256 prefix",
 			payload:   payload,
 			headerSig: hex.EncodeToString(mac.Sum(nil)),
 			secret:    validSecret,
-			wantValid: false,
+			wantErr:   webhookverifiertypes.ErrInvalidSignature,
 		},
 		{
 			name:      "sha1 prefix instead of sha256",
 			payload:   payload,
 			headerSig: "sha1=abcdef123456",
 			secret:    validSecret,
-			wantValid: false,
+			wantErr:   webhookverifiertypes.ErrInvalidSignature,
 		},
 		{
 			name:      "invalid hex in signature",
 			payload:   payload,
 			headerSig: "sha256=zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
 			secret:    validSecret,
-			wantValid: false,
+			wantErr:   webhookverifiertypes.ErrInvalidSignature,
 		},
 		{
 			name:      "truncated hex signature",
 			payload:   payload,
 			headerSig: "sha256=abcdef",
 			secret:    validSecret,
-			wantValid: false,
+			wantErr:   webhookverifiertypes.ErrInvalidSignature,
 		},
 	}
 
@@ -108,18 +118,19 @@ func TestWebhookVerifier_VerifySignature(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			verifier := NewWebhookVerifier(tc.secret)
-			got := verifier.VerifySignature(tc.payload, tc.headerSig)
-			if got != tc.wantValid {
-				t.Errorf("VerifySignature() = %v, want %v", got, tc.wantValid)
+			err := verifier.VerifySignature(tc.payload, tc.headerSig)
+			if !errors.Is(err, tc.wantErr) {
+				t.Errorf("VerifySignature() error = %v, wantErr %v", err, tc.wantErr)
 			}
 		})
 	}
 
-	t.Run("nil verifier returns false", func(t *testing.T) {
+	t.Run("nil verifier returns ErrSecretNotConfigured", func(t *testing.T) {
 		t.Parallel()
 		var nilVerifier *WebhookVerifier
-		if nilVerifier.VerifySignature(payload, validSig) {
-			t.Errorf("nil verifier should return false")
+		err := nilVerifier.VerifySignature(payload, validSig)
+		if !errors.Is(err, webhookverifiertypes.ErrSecretNotConfigured) {
+			t.Errorf("nil verifier should return ErrSecretNotConfigured, got %v", err)
 		}
 	})
 }
