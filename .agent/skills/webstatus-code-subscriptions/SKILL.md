@@ -153,4 +153,3 @@ All generated Go and TypeScript OpenAPI/JSON Schema bindings under `lib/gen/` mu
 
 - `codescan.Directive` exposes JSON serialization tags (`json:"feature_id"`, `json:"trigger"`, `json:"line_number"`, `json:"comment_snippet"`) and `codescan.ParseReader(r io.Reader, filename string)` to allow building standalone developer CLIs or CI linters without filesystem coupling.
 - Regular expressions use `FindAllStringSubmatch` to detect multiple directives placed within the same comment block or line.
-
