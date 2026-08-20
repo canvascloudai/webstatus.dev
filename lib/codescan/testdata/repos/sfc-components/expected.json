@@ -24,7 +24,7 @@
           "target_query": "id:anchor-positioning",
           "trigger": "feature.baseline.promote_to_widely",
           "line_number": 14,
-          "raw_snippet": "/* TODO(baseline-widely/anchor-positioning): position modal anchored to trigger */"
+          "raw_snippet": "/* TODO(baseline/anchor-positioning): position modal anchored to trigger */"
         }
       ]
     },
@@ -43,7 +43,7 @@
           "target_query": "id:anchor-positioning",
           "trigger": "feature.baseline.promote_to_widely",
           "line_number": 6,
-          "raw_snippet": "<!-- TODO(baseline-widely/anchor-positioning): anchor tooltip -->"
+          "raw_snippet": "<!-- TODO(baseline/anchor-positioning): anchor tooltip -->"
         }
       ]
     }

@@ -40,7 +40,7 @@
           "target_query": "id:anchor-positioning",
           "trigger": "feature.baseline.promote_to_widely",
           "line_number": 6,
-          "raw_snippet": "* TODO(baseline-widely/anchor-positioning): anchor tooltip to button"
+          "raw_snippet": "* TODO(baseline/anchor-positioning): anchor tooltip to button"
         }
       ]
     },

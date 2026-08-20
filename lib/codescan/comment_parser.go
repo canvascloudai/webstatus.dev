@@ -29,6 +29,9 @@ type SubscriptionTrigger string
 const (
 	SubscriptionTriggerFeatureBaselinePromoteToWidely SubscriptionTrigger = "feature.baseline.promote_to_widely"
 	SubscriptionTriggerFeatureBaselinePromoteToNewly  SubscriptionTrigger = "feature.baseline.promote_to_newly"
+
+	TargetWidely = "widely"
+	TargetNewly  = "newly"
 )
 
 // Directive represents a single parsed @webstatus AST comment directive.
@@ -46,7 +49,7 @@ var webstatusDirectiveRegex = regexp.MustCompile(`(?i)^@webstatus:\s*(.*?)$`)
 // Regex matching idiomatic TODO(baseline/<id>) or TODO(baseline/<id>, newly) comments.
 var inlineTodoRegex = regexp.MustCompile(
 	`(?i)TODO\(` +
-		`(?:web-features?:\s*([\w-]+)|baseline(?:-(newly|widely))?/\s*([\w-]+)(?:\s*,\s*(newly|widely))?)\s*\)` +
+		`(?:web-features?:\s*([\w-]+)|baseline/\s*([\w-]+)(?:\s*,\s*(newly|widely))?)\s*\)` +
 		`(?::\s*([^,\n]+))?`,
 )
 
@@ -69,6 +72,11 @@ func ParseFileDirectives(content []byte, filePath string, defaultTarget string) 
 	inCBlock := false
 	inHTMLBlock := false
 
+	defaultTrigger := SubscriptionTriggerFeatureBaselinePromoteToWidely
+	if defaultTarget == TargetNewly || defaultTarget == string(SubscriptionTriggerFeatureBaselinePromoteToNewly) {
+		defaultTrigger = SubscriptionTriggerFeatureBaselinePromoteToNewly
+	}
+
 	for scanner.Scan() {
 		lineNum++
 		rawLine := scanner.Text()
@@ -87,7 +95,7 @@ func ParseFileDirectives(content []byte, filePath string, defaultTarget string) 
 
 		cleaned := cleanCommentLine(rawLine, inCBlock, inHTMLBlock)
 
-		if todoDirs := extractTodoDirectives(cleaned, rawLine, lineNum, filePath); len(todoDirs) > 0 {
+		if todoDirs := extractTodoDirectives(cleaned, rawLine, lineNum, filePath, defaultTrigger); len(todoDirs) > 0 {
 			directives = append(directives, todoDirs...)
 		} else if dirs, ok := extractWebstatusDirective(cleaned, rawLine, lineNum, filePath, defaultTarget); ok {
 			directives = append(directives, dirs...)
@@ -128,7 +136,12 @@ func cleanCommentLine(rawLine string, inCBlock, inHTMLBlock bool) string {
 	return strings.TrimSpace(trimmed)
 }
 
-func extractTodoDirectives(cleanedLine, rawLine string, lineNum int, filePath string) []Directive {
+func extractTodoDirectives(
+	cleanedLine, rawLine string,
+	lineNum int,
+	filePath string,
+	defaultTrigger SubscriptionTrigger,
+) []Directive {
 	matches := inlineTodoRegex.FindAllStringSubmatch(cleanedLine, -1)
 	if len(matches) == 0 {
 		return nil
@@ -142,20 +155,19 @@ func extractTodoDirectives(cleanedLine, rawLine string, lineNum int, filePath st
 		if m[1] != "" {
 			featureID = m[1]
 		} else {
-			prefixMod := strings.ToLower(m[2])
-			featureID = m[3]
-			suffixMod := strings.ToLower(m[4])
-
-			if prefixMod != "" {
-				mod = prefixMod
-			} else if suffixMod != "" {
-				mod = suffixMod
-			}
+			featureID = m[2]
+			mod = strings.ToLower(m[3])
 		}
 
-		trigger := SubscriptionTriggerFeatureBaselinePromoteToWidely
-		if mod == "newly" {
+		trigger := defaultTrigger
+		if trigger == "" {
+			trigger = SubscriptionTriggerFeatureBaselinePromoteToWidely
+		}
+		switch mod {
+		case TargetNewly:
 			trigger = SubscriptionTriggerFeatureBaselinePromoteToNewly
+		case TargetWidely:
+			trigger = SubscriptionTriggerFeatureBaselinePromoteToWidely
 		}
 
 		results = append(results, Directive{
@@ -186,7 +198,7 @@ func extractWebstatusDirective(
 	var ids []string
 	trigger := SubscriptionTriggerFeatureBaselinePromoteToWidely
 
-	if defaultTarget == "newly" || defaultTarget == "newly_available" {
+	if defaultTarget == TargetNewly || defaultTarget == "newly_available" {
 		trigger = SubscriptionTriggerFeatureBaselinePromoteToNewly
 	}
 
@@ -203,9 +215,9 @@ func extractWebstatusDirective(
 			val = strings.TrimPrefix(val, "id:")
 			ids = append(ids, val)
 		case "trigger":
-			if strings.EqualFold(val, "newly_available") || strings.EqualFold(val, "newly") {
+			if strings.EqualFold(val, "newly_available") || strings.EqualFold(val, TargetNewly) {
 				trigger = SubscriptionTriggerFeatureBaselinePromoteToNewly
-			} else if strings.EqualFold(val, "widely_available") || strings.EqualFold(val, "widely") {
+			} else if strings.EqualFold(val, "widely_available") || strings.EqualFold(val, TargetWidely) {
 				trigger = SubscriptionTriggerFeatureBaselinePromoteToWidely
 			}
 		}

@@ -11,7 +11,7 @@ import { ref } from 'vue';
 </script>
 
 <style scoped>
-/* TODO(baseline-widely/anchor-positioning): position modal anchored to trigger */
+/* TODO(baseline/anchor-positioning): position modal anchored to trigger */
 .modal-dialog {
   position: fixed;
 }

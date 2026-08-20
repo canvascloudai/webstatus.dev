@@ -3,7 +3,7 @@
 /*
  * Layout enhancements:
  * TODO(baseline/subgrid): upgrade nested grid layout to subgrid
- * TODO(baseline-widely/anchor-positioning): anchor tooltip to button
+ * TODO(baseline/anchor-positioning): anchor tooltip to button
  */
 .grid-container {
   display: grid;

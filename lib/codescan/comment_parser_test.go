@@ -30,9 +30,9 @@ func TestParseFileDirectives(t *testing.T) {
 // Normal comment
 const x = 1;
 // TODO(baseline/popover): refactor modal to native popover
-// TODO(baseline-newly/view-transitions): progressive enhancement
+// TODO(baseline/view-transitions, newly): progressive enhancement
 // TODO(web-feature: subgrid): upgrade layout
-/* TODO(baseline-widely/anchor-positioning): anchor tooltip */
+/* TODO(baseline/anchor-positioning): anchor tooltip */
 <!-- TODO(baseline/dialog): replace polyfill -->
 // @webstatus: id:view-transitions
 # @webstatus: id:subgrid trigger:newly_available
@@ -55,7 +55,7 @@ const x = 1;
 		{
 			TargetQuery: "id:view-transitions",
 			Trigger:     SubscriptionTriggerFeatureBaselinePromoteToNewly,
-			RawSnippet:  "// TODO(baseline-newly/view-transitions): progressive enhancement",
+			RawSnippet:  "// TODO(baseline/view-transitions, newly): progressive enhancement",
 			LineNumber:  5,
 			FilePath:    "src/app.ts",
 		},
@@ -69,7 +69,7 @@ const x = 1;
 		{
 			TargetQuery: "id:anchor-positioning",
 			Trigger:     SubscriptionTriggerFeatureBaselinePromoteToWidely,
-			RawSnippet:  "/* TODO(baseline-widely/anchor-positioning): anchor tooltip */",
+			RawSnippet:  "/* TODO(baseline/anchor-positioning): anchor tooltip */",
 			LineNumber:  7,
 			FilePath:    "src/app.ts",
 		},
@@ -354,7 +354,7 @@ func TestParseFileDirectives_MultiLineBlocks(t *testing.T) {
 /*
  * Multi-line CSS comment
  * TODO(baseline/subgrid): convert grid fallback
- * TODO(baseline-newly/has): remove polyfill
+ * TODO(baseline/has, newly): remove polyfill
  */
 const y = 2;
 <!--
@@ -378,7 +378,7 @@ const y = 2;
 		{
 			TargetQuery: "id:has",
 			Trigger:     SubscriptionTriggerFeatureBaselinePromoteToNewly,
-			RawSnippet:  "* TODO(baseline-newly/has): remove polyfill",
+			RawSnippet:  "* TODO(baseline/has, newly): remove polyfill",
 			LineNumber:  5,
 			FilePath:    "src/multi.css",
 		},
@@ -469,5 +469,45 @@ func TestDirective_JSONSerialization(t *testing.T) {
 		if _, ok := parsed[key]; !ok {
 			t.Errorf("missing expected json key %q in serialized output", key)
 		}
+	}
+}
+
+func TestParseFileDirectives_DefaultTargetInheritance(t *testing.T) {
+	t.Parallel()
+
+	sourceCode := `
+// TODO(baseline/popover): standard comment
+// TODO(baseline/dialog, newly): explicit override to newly
+// TODO(baseline/subgrid, widely): explicit override to widely
+`
+
+	// Case 1: defaultTarget is "newly"
+	dirsNewly := ParseFileDirectives([]byte(sourceCode), "src/app.ts", "newly")
+	if len(dirsNewly) != 3 {
+		t.Fatalf("got %d directives, want 3", len(dirsNewly))
+	}
+	if dirsNewly[0].Trigger != SubscriptionTriggerFeatureBaselinePromoteToNewly {
+		t.Errorf("dirsNewly[0].Trigger = %s, want newly", dirsNewly[0].Trigger)
+	}
+	if dirsNewly[1].Trigger != SubscriptionTriggerFeatureBaselinePromoteToNewly {
+		t.Errorf("dirsNewly[1].Trigger = %s, want newly", dirsNewly[1].Trigger)
+	}
+	if dirsNewly[2].Trigger != SubscriptionTriggerFeatureBaselinePromoteToWidely {
+		t.Errorf("dirsNewly[2].Trigger = %s, want widely (explicit override)", dirsNewly[2].Trigger)
+	}
+
+	// Case 2: defaultTarget is "widely" or empty
+	dirsWidely := ParseFileDirectives([]byte(sourceCode), "src/app.ts", "")
+	if len(dirsWidely) != 3 {
+		t.Fatalf("got %d directives, want 3", len(dirsWidely))
+	}
+	if dirsWidely[0].Trigger != SubscriptionTriggerFeatureBaselinePromoteToWidely {
+		t.Errorf("dirsWidely[0].Trigger = %s, want widely", dirsWidely[0].Trigger)
+	}
+	if dirsWidely[1].Trigger != SubscriptionTriggerFeatureBaselinePromoteToNewly {
+		t.Errorf("dirsWidely[1].Trigger = %s, want newly (explicit override)", dirsWidely[1].Trigger)
+	}
+	if dirsWidely[2].Trigger != SubscriptionTriggerFeatureBaselinePromoteToWidely {
+		t.Errorf("dirsWidely[2].Trigger = %s, want widely", dirsWidely[2].Trigger)
 	}
 }

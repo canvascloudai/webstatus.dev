@@ -3,7 +3,7 @@
   export let text = '';
 </script>
 
-<!-- TODO(baseline-widely/anchor-positioning): anchor tooltip -->
+<!-- TODO(baseline/anchor-positioning): anchor tooltip -->
 <div class="tooltip-content">
   {text}
 </div>
