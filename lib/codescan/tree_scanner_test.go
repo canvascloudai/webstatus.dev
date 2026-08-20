@@ -87,13 +87,13 @@ func TestScanGitTreeProjectDefaults(t *testing.T) {
 
 	reader := &mockBlobReader{
 		blobs: map[string][]byte{
-			"sha_config": []byte(`{"target": "2024"}`),
+			"sha_config": []byte("baseline newly available\n"),
 			"sha_code":   []byte("// TODO(baseline/popover): use native popover"),
 		},
 	}
 
 	treeEntries := []GitTreeEntry{
-		{Path: ".baseline.json", Type: "blob", SHA: "sha_config", Size: 50},
+		{Path: ".browserslistrc", Type: "blob", SHA: "sha_config", Size: 50},
 		{Path: "src/main.ts", Type: "blob", SHA: "sha_code", Size: 100},
 	}
 
@@ -117,6 +117,9 @@ func TestScanGitTreeProjectDefaults(t *testing.T) {
 	sub := res.Subscriptions[0]
 	if sub.TargetQuery != "id:popover" {
 		t.Errorf("sub.TargetQuery = %s, want id:popover", sub.TargetQuery)
+	}
+	if len(sub.Triggers) != 1 || sub.Triggers[0] != string(SubscriptionTriggerFeatureBaselinePromoteToNewly) {
+		t.Errorf("sub.Triggers = %v, want newly trigger", sub.Triggers)
 	}
 }
 
@@ -216,7 +219,7 @@ func TestScanGitTree_ArchetypeFixtures(t *testing.T) {
 	}
 
 	files := []string{
-		".baseline.json",
+		".browserslistrc",
 		"index.html",
 		"src/app.ts",
 		"src/styles.css",

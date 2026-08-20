@@ -2,8 +2,8 @@
   "scenario": "Standard Single-Page TypeScript/CSS Application",
   "description": "Demonstrates a standard SPA with root .baseline.json configuration, inline TypeScript directives, CSS block directives, and HTML comment directives.",
   "files": {
-    ".baseline.json": {
-      "purpose": "Repository root configuration establishing target=widely and issue label defaults",
+    ".browserslistrc": {
+      "purpose": "Repository root browserslist configuration establishing target=widely",
       "expectedDirectives": []
     },
     "src/app.ts": {

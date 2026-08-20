@@ -72,11 +72,12 @@ type GitTreeEntry struct {
 	Size int64
 }
 
-// ScanResult contains all extracted subscriptions and execution statistics.
+// ScanResult contains all extracted subscriptions, execution statistics, and configuration warnings.
 type ScanResult struct {
 	Subscriptions   []ScannedSubscription
 	FilesScanned    int64
 	DirectivesFound int64
+	Warnings        []string
 	IsTruncated     bool
 	ScanStatus      ScanStatus
 }
@@ -109,29 +110,34 @@ func SupportedWebExtensions() []string {
 	}
 }
 
-func extractProjectDefaults(
+func extractBrowserslistConfig(
 	ctx context.Context,
 	repoFullName string,
 	treeEntries []GitTreeEntry,
 	reader BlobReader,
-) string {
+) (string, []string) {
+	var target string
+	var warnings []string
+
 	for _, entry := range treeEntries {
-		if entry.Type != "blob" {
+		if entry.Type != "blob" || !IsBrowserslistFile(entry.Path) {
 			continue
 		}
-		base := filepath.Base(entry.Path)
-		if base == ".baseline.json" || base == "AGENTS.md" {
-			content, err := reader.GetBlob(ctx, repoFullName, entry.SHA)
-			if err == nil {
-				defaultTarget, err := ParseProjectDefaults(content, base)
-				if err == nil && defaultTarget != "" {
-					return defaultTarget
-				}
-			}
+		content, err := reader.GetBlob(ctx, repoFullName, entry.SHA)
+		if err != nil {
+			continue
+		}
+		t, w, err := ParseBrowserslistConfig(content, entry.Path)
+		if err != nil {
+			continue
+		}
+		warnings = append(warnings, w...)
+		if t != "" && target == "" {
+			target = t
 		}
 	}
 
-	return ""
+	return target, warnings
 }
 
 func shouldSkipEntry(entry GitTreeEntry) bool {
@@ -184,7 +190,7 @@ func ScanGitTree(
 	scannedCount := 0
 	isTruncated := false
 
-	defaultTarget := extractProjectDefaults(ctx, repoFullName, treeEntries, reader)
+	defaultTarget, warnings := extractBrowserslistConfig(ctx, repoFullName, treeEntries, reader)
 	groups := make(map[subscriptionGroupKey][]SubscriptionOccurrence)
 
 	for _, entry := range treeEntries {
@@ -236,6 +242,7 @@ func ScanGitTree(
 		Subscriptions:   subscriptions,
 		FilesScanned:    int64(scannedCount),
 		DirectivesFound: directivesCount,
+		Warnings:        warnings,
 		IsTruncated:     isTruncated,
 		ScanStatus:      scanStatus,
 	}, nil

@@ -2,8 +2,8 @@
   "scenario": "Monorepo Workspaces with Hierarchical Overrides",
   "description": "Demonstrates a multi-package monorepo where the root sets target=widely, legacy apps inherit it, modern sub-apps override with target=newly, and shared packages use explicit modifiers.",
   "files": {
-    ".baseline.json": {
-      "purpose": "Root monorepo configuration setting target=widely",
+    ".browserslistrc": {
+      "purpose": "Root monorepo browserslist configuration setting target=widely",
       "expectedDirectives": []
     },
     "apps/legacy-portal/src/table.css": {
@@ -18,8 +18,8 @@
         }
       ]
     },
-    "apps/modern-pwa/.baseline.json": {
-      "purpose": "Sub-app workspace configuration overriding default target to newly",
+    "apps/modern-pwa/.browserslistrc": {
+      "purpose": "Sub-app workspace browserslist configuration setting target to newly",
       "expectedDirectives": []
     },
     "apps/modern-pwa/src/camera.ts": {
