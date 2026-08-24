@@ -77,6 +77,12 @@ resource "google_cloud_run_v2_service" "service" {
       ports {
         container_port = 5555
       }
+      resources {
+        limits = {
+          cpu    = "2"
+          memory = "1Gi"
+        }
+      }
       env {
         name  = "API_URL"
         value = var.backend_api_host
